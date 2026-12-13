@@ -2,7 +2,7 @@
 -- BYCXY MODI V3 — loader.lua
 -- ============================================================
 
-local USER = "Elpanadeduelos"        -- ← LO CAMBIAREMOS EN EL PASO 7
+local USER = "ocharteliel9-gif"        -- ← LO CAMBIAREMOS EN EL PASO 7
 local REPO = "BYCXY-MODI"
 local BRANCH = "main"
 
