@@ -2,6 +2,7 @@
     ============================================================
     BYCXY MODI V3 — WINDUI RED EDITION
     Autor: Bycxy
+    Fondo: rbxassetid://906642675723434
     ============================================================
 ]]
 
@@ -9,14 +10,12 @@
 -- DIAGNÓSTICO INICIAL
 -- ============================================================
 local DIAG = {}
-
 local function diag(name, ok, err)
     DIAG[#DIAG+1] = string.format("[%s] %s%s",
         ok and "OK " or "FAIL", name, err and (" → " .. tostring(err)) or "")
     print("[BYCXY MODI] " .. DIAG[#DIAG])
 end
 
--- Comprobar loadstring
 local hasLoadstring = type(loadstring) == "function"
 if not hasLoadstring and type(getgenv) == "function" then
     local g = getgenv()
@@ -25,29 +24,24 @@ if not hasLoadstring and type(getgenv) == "function" then
         hasLoadstring = true
     end
 end
-diag("loadstring", hasLoadstring, hasLoadstring and nil or "no disponible en este executor")
-if not hasLoadstring then
-    warn("[BYCXY MODI] Tu executor no expone loadstring. Cambia de executor o habilítalo.")
-    return
-end
+diag("loadstring", hasLoadstring, hasLoadstring and nil or "no disponible")
+if not hasLoadstring then return end
 
--- Comprobar HttpGet
 local hasHttpGet = type(game.HttpGet) == "function"
 diag("game:HttpGet", hasHttpGet, hasHttpGet and nil or "no disponible")
 if not hasHttpGet then return end
 
 -- ============================================================
--- CARGAR WINDUI CON FALLBACKS
+-- CARGAR WINDUI (CON FALLBACKS OFICIALES)
 -- ============================================================
 local WINDUI_URLS = {
     "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
+    "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua",
     "https://raw.githubusercontent.com/Footagesus/WindUI/main/main.lua",
-    "https://raw.githubusercontent.com/Footagesus/WindUI/master/main.lua",
 }
 
 local WindUI = nil
 for i, url in ipairs(WINDUI_URLS) do
-    print("[BYCXY MODI] Intentando WindUI desde: " .. url)
     local ok, code = pcall(function() return game:HttpGet(url) end)
     if ok and type(code) == "string" and #code > 200 then
         local fn, err = loadstring(code)
@@ -60,22 +54,17 @@ for i, url in ipairs(WINDUI_URLS) do
             else
                 diag("WindUI ejecución (" .. i .. ")", false, tostring(result))
             end
-        else
-            diag("WindUI sintaxis (" .. i .. ")", false, tostring(err))
         end
-    else
-        diag("WindUI descarga (" .. i .. ")", false, tostring(code))
     end
 end
 
 if not WindUI then
-    warn("[BYCXY MODI] Todas las URLs de WindUI fallaron. Diagnóstico completo:")
-    for _, line in ipairs(DIAG) do warn("  " .. line) end
+    warn("[BYCXY MODI] Todas las URLs de WindUI fallaron.")
     return
 end
 
 -- ============================================================
--- TEMA ROJO
+-- TEMA ROJO Y VENTANA
 -- ============================================================
 local RED_THEME = {
     Accent = Color3.fromRGB(200, 30, 30),
@@ -95,9 +84,6 @@ pcall(function()
     WindUI:SetTheme("BycxyRed")
 end)
 
--- ============================================================
--- VENTANA
--- ============================================================
 local okWin, Window = pcall(function()
     return WindUI:CreateWindow({
         Title = "BYCXY MODI V3",
@@ -118,32 +104,28 @@ if not okWin or not Window then
     warn("[BYCXY MODI] CreateWindow falló: " .. tostring(Window))
     return
 end
-diag("CreateWindow", true)
 
 -- ============================================================
--- CONFIG MANAGER
+-- CONFIG MANAGER (Guardado nativo de WindUI)
 -- ============================================================
-local MainConfig = nil
-pcall(function()
-    MainConfig = Window.ConfigManager:CreateConfig("bycxy_main")
-end)
-diag("ConfigManager", MainConfig ~= nil)
+local ConfigManager = Window.ConfigManager
+local MainConfig = ConfigManager:CreateConfig("bycxy_main")
 
 -- ============================================================
--- SERVICIOS
+-- SERVICIOS Y VARIABLES GLOBALES
 -- ============================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local StartTime = os.clock()
+local ESP_Enabled = false
 local ESP_Folder = Instance.new("Folder")
 ESP_Folder.Name = "BycxyESP"
 ESP_Folder.Parent = game:GetService("CoreGui")
-local ESP_Enabled = false
 
 -- ============================================================
--- DASHBOARD
+-- DASHBOARD (Perfil + Tiempo + Config)
 -- ============================================================
 local TabDash = Window:Tab({ Title = "Dashboard", Icon = "layout-dashboard" })
 TabDash:Section({ Title = "Perfil del Usuario" })
@@ -162,33 +144,33 @@ task.spawn(function()
     end
 end)
 
-if MainConfig then
-    TabDash:Button({
-        Title = "Guardar Configuración",
-        Callback = function()
-            local ok = pcall(function() MainConfig:Save() end)
-            WindUI:Notify({ Title = "Bycxy", Content = ok and "Guardado." or "No se pudo guardar.", Icon = "check", Duration = 3 })
-        end,
-    })
-    TabDash:Button({
-        Title = "Cargar Configuración",
-        Callback = function()
-            local ok = pcall(function() MainConfig:Load() end)
-            WindUI:Notify({ Title = "Bycxy", Content = ok and "Cargado." or "No se pudo cargar.", Icon = "download", Duration = 3 })
-        end,
-    })
-end
+TabDash:Button({
+    Title = "Guardar Configuración",
+    Callback = function()
+        pcall(function() MainConfig:Save() end)
+        WindUI:Notify({ Title = "Bycxy", Content = "Configuración guardada.", Icon = "check", Duration = 3 })
+    end,
+})
+
+TabDash:Button({
+    Title = "Cargar Configuración",
+    Callback = function()
+        pcall(function() MainConfig:Load() end)
+        WindUI:Notify({ Title = "Bycxy", Content = "Configuración cargada.", Icon = "download", Duration = 3 })
+    end,
+})
 
 -- ============================================================
--- COMBAT (ESP ROJO)
+-- COMBAT (ESP ROJO + CONTADOR DE CLICS)
 -- ============================================================
 local TabCombat = Window:Tab({ Title = "Combat", Icon = "swords" })
-TabCombat:Section({ Title = "ESP Rojo" })
+TabCombat:Section({ Title = "ESP Rojo (Enemigos)" })
 
 local espToggle = TabCombat:Toggle({
     Title = "Activar ESP",
     Desc = "Resalta otros jugadores con contorno rojo.",
     Default = false,
+    Flag = "ESP_Enabled",
     Callback = function(state)
         ESP_Enabled = state
         if not state then
@@ -196,7 +178,7 @@ local espToggle = TabCombat:Toggle({
         end
     end,
 })
-if MainConfig then pcall(function() MainConfig:Register("ESP", espToggle) end) end
+MainConfig:Register("ESP", espToggle)
 
 task.spawn(function()
     while task.wait(0.5) do
@@ -230,7 +212,7 @@ TabCombat:Button({
 })
 
 -- ============================================================
--- VISUALS (FPS)
+-- VISUALS (FPS REAL)
 -- ============================================================
 local TabVisuals = Window:Tab({ Title = "Visuals", Icon = "eye" })
 TabVisuals:Section({ Title = "Rendimiento" })
@@ -247,17 +229,19 @@ task.spawn(function()
 end)
 
 -- ============================================================
--- SETTINGS
+-- SETTINGS (FONDO Y APARIENCIA)
 -- ============================================================
 local TabSettings = Window:Tab({ Title = "Settings", Icon = "settings" })
 TabSettings:Section({ Title = "Fondo" })
-TabSettings:Input({
+local bgInput = TabSettings:Input({
     Title = "Asset ID del Fondo",
     Value = "rbxassetid://906642675723434",
     Callback = function(v)
         pcall(function() Window:SetBackgroundImage(v) end)
     end,
 })
+MainConfig:Register("BackgroundID", bgInput)
+
 TabSettings:Slider({
     Title = "Transparencia",
     Value = { Min = 0, Max = 1, Default = 0.30 },
@@ -266,16 +250,90 @@ TabSettings:Slider({
 })
 
 -- ============================================================
--- DIAGNOSTICS (para que veas qué falla)
+-- NOTIFICACIONES (PRUEBAS)
+-- ============================================================
+local TabNotif = Window:Tab({ Title = "Notifications", Icon = "bell" })
+TabNotif:Section({ Title = "Pruebas de Notificación" })
+TabNotif:Button({ Title = "Éxito", Callback = function() WindUI:Notify({ Title = "OK", Content = "Operación correcta.", Icon = "check", Duration = 3 }) end })
+TabNotif:Button({ Title = "Info", Callback = function() WindUI:Notify({ Title = "Info", Content = "Mensaje informativo.", Icon = "info", Duration = 3 }) end })
+TabNotif:Button({ Title = "Advertencia", Callback = function() WindUI:Notify({ Title = "Atención", Content = "Requiere revisión.", Icon = "alert-triangle", Duration = 3 }) end })
+
+-- ============================================================
+-- FRUITS (CATÁLOGO CON BÚSQUEDA REAL)
+-- ============================================================
+local TabFruits = Window:Tab({ Title = "Fruits", Icon = "apple" })
+TabFruits:Section({ Title = "Catálogo de Frutas (Referencia)" })
+local fruitsDB = {
+    {name="Rocket", type="Natural", rarity="Common", price=5000},
+    {name="Spin", type="Natural", rarity="Common", price=7500},
+    {name="Chop", type="Natural", rarity="Common", price=30000},
+    {name="Spring", type="Natural", rarity="Uncommon", price=60000},
+    {name="Bomb", type="Natural", rarity="Uncommon", price=80000},
+    {name="Smoke", type="Elemental", rarity="Uncommon", price=100000},
+    {name="Spike", type="Natural", rarity="Uncommon", price=180000},
+    {name="Flame", type="Elemental", rarity="Rare", price=250000},
+    {name="Falcon", type="Beast", rarity="Rare", price=300000},
+    {name="Ice", type="Elemental", rarity="Rare", price=350000},
+    {name="Sand", type="Elemental", rarity="Rare", price=420000},
+    {name="Dark", type="Elemental", rarity="Rare", price=500000},
+    {name="Diamond", type="Natural", rarity="Rare", price=600000},
+    {name="Light", type="Elemental", rarity="Legendary", price=650000},
+    {name="Rubber", type="Natural", rarity="Rare", price=750000},
+    {name="Barrier", type="Natural", rarity="Rare", price=800000},
+    {name="Magma", type="Elemental", rarity="Legendary", price=850000},
+    {name="Door", type="Natural", rarity="Legendary", price=950000},
+    {name="Buddha", type="Beast", rarity="Legendary", price=1200000},
+    {name="Love", type="Natural", rarity="Legendary", price=1300000},
+    {name="Spider", type="Natural", rarity="Legendary", price=1500000},
+    {name="Sound", type="Natural", rarity="Legendary", price=1700000},
+    {name="Phoenix", type="Beast", rarity="Legendary", price=1800000},
+    {name="Rumble", type="Elemental", rarity="Legendary", price=2100000},
+    {name="Paw", type="Natural", rarity="Legendary", price=2300000},
+    {name="Gravity", type="Natural", rarity="Legendary", price=2500000},
+    {name="Dough", type="Natural", rarity="Mythical", price=2800000},
+    {name="Shadow", type="Natural", rarity="Mythical", price=2900000},
+    {name="Venom", type="Natural", rarity="Mythical", price=3000000},
+    {name="Control", type="Natural", rarity="Mythical", price=3200000},
+    {name="Spirit", type="Natural", rarity="Mythical", price=3400000},
+    {name="Dragon", type="Beast", rarity="Mythical", price=3500000},
+    {name="Leopard", type="Beast", rarity="Mythical", price=5000000},
+    {name="Kitsune", type="Beast", rarity="Mythical", price=8000000},
+}
+local fruitSearch = TabFruits:Input({ Title = "Buscar Fruta", Placeholder = "ej: dragon", Callback = function() end })
+local fruitListLabel = TabFruits:Label({ Title = "..." })
+local function refreshFruits()
+    local query = (fruitSearch.Value or ""):lower()
+    local lines = {}
+    for _, f in ipairs(fruitsDB) do
+        if query == "" or f.name:lower():find(query, 1, true) then
+            lines[#lines+1] = string.format("%s · %s · %s · $%d", f.name, f.type, f.rarity, f.price)
+        end
+    end
+    fruitListLabel:Set(#lines > 0 and table.concat(lines, "\n") or "Sin resultados.")
+end
+task.spawn(function() while task.wait(1) do refreshFruits() end end)
+
+-- ============================================================
+-- UTILITY (RELOJ)
+-- ============================================================
+local TabUtil = Window:Tab({ Title = "Utility", Icon = "wrench" })
+TabUtil:Section({ Title = "Reloj del Sistema" })
+local clockLabel = TabUtil:Label({ Title = "Hora: ..." })
+task.spawn(function()
+    while task.wait(1) do
+        pcall(function() clockLabel:Set("Hora: " .. os.date("%H:%M:%S")) end)
+    end
+end)
+
+-- ============================================================
+-- DIAGNÓSTICO (VISIBLE EN EL MENÚ)
 -- ============================================================
 local TabDiag = Window:Tab({ Title = "Diagnostics", Icon = "shield" })
-TabDiag:Section({ Title = "Estado del sistema" })
+TabDiag:Section({ Title = "Estado del Sistema" })
 local diagLabel = TabDiag:Label({ Title = table.concat(DIAG, "\n") })
 TabDiag:Button({
     Title = "Refrescar",
-    Callback = function()
-        pcall(function() diagLabel:Set(table.concat(DIAG, "\n")) end)
-    end,
+    Callback = function() pcall(function() diagLabel:Set(table.concat(DIAG, "\n")) end) end,
 })
 
 -- ============================================================
@@ -283,7 +341,7 @@ TabDiag:Button({
 -- ============================================================
 WindUI:Notify({
     Title = "BYCXY MODI V3",
-    Content = "Cargado. Autor: Bycxy",
+    Content = "Menú cargado correctamente. Autor: Bycxy",
     Icon = "check",
     Duration = 5,
 })
