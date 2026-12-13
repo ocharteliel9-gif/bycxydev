@@ -1,9 +1,9 @@
 -- ============================================================
--- BYCXY MODI V3 — loader.lua
+-- BYCXY MODI V3 — loader.lua (CONFIGURACIÓN CORREGIDA)
 -- ============================================================
 
-local USER = "ocharteliel9-gif"        -- ← LO CAMBIAREMOS EN EL PASO 7
-local REPO = "BYCXY-MODI"
+local USER   = "ocharteliel9-gif"
+local REPO   = "bycxydev"
 local BRANCH = "main"
 
 local url = string.format(
@@ -11,7 +11,7 @@ local url = string.format(
     USER, REPO, BRANCH
 )
 
-print("[BYCXY MODI] Descargando: " .. url)
+print("[BYCXY MODI] Descargando desde: " .. url)
 
 local ok, code = pcall(function()
     return game:HttpGet(url)
@@ -24,7 +24,7 @@ end
 
 local fn, err = loadstring(code)
 if not fn then
-    warn("[BYCXY MODI] Error de sintaxis: " .. tostring(err))
+    warn("[BYCXY MODI] Error de sintaxis en main.lua: " .. tostring(err))
     return
 end
 
